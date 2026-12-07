@@ -1,0 +1,99 @@
+import { useEffect, useState } from "react";
+import { ArrowLeft, SquareLibrary } from "lucide-react";
+
+import { Badge } from "../../components/Badge";
+import { EmptyState, ErrorState, LoadingState } from "../../components/States";
+import { albumsApi } from "../../api/albums";
+import type { AlbumsApi, Album } from "../../api/albums";
+import type { PhotosApi } from "../../api/photos";
+import { t } from "../../i18n/dictionary";
+import { PhotosPage } from "../photos/PhotosPage";
+import type { PhotosPageProps } from "../photos/PhotosPage";
+
+type LoadState = "idle" | "loading" | "ready" | "error";
+
+export type AlbumDetailPageProps = {
+  albumId: string;
+  api?: AlbumsApi;
+  onBack?: () => void;
+  photosApi?: PhotosApi;
+} & Pick<PhotosPageProps, "importApi" | "restoreFromTrash" | "shareApi">;
+
+/** An album is a fixed timeline view (`album:<id>`): same grid, lightbox and selection as Fotos. */
+export function AlbumDetailPage({ albumId, api = albumsApi, onBack = backToAlbums, photosApi, ...rest }: AlbumDetailPageProps) {
+  const [album, setAlbum] = useState<Album | null>(null);
+  const [loadState, setLoadState] = useState<LoadState>("idle");
+  const [error, setError] = useState<string | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    setLoadState("loading");
+    setError(null);
+    api
+      .getAlbum(albumId)
+      .then((response) => {
+        if (!active) return;
+        setAlbum(response);
+        setLoadState("ready");
+      })
+      .catch((caught: unknown) => {
+        if (!active) return;
+        setError(caught instanceof Error ? caught.message : t("albums.loadError"));
+        setLoadState("error");
+      });
+    return () => {
+      active = false;
+    };
+  }, [albumId, api, refreshKey]);
+
+  if (loadState === "idle" || loadState === "loading") {
+    return <LoadingState label={t("albums.loading")} />;
+  }
+
+  if (loadState === "error") {
+    return <ErrorState body={error ?? t("albums.loadError")} onRetry={() => setRefreshKey((value) => value + 1)} />;
+  }
+
+  if (!album) {
+    return <EmptyState body={t("albums.detailEmptyBody")} icon={<SquareLibrary />} title={t("albums.detailEmptyTitle")} />;
+  }
+
+  const count = album.asset_ids.length;
+
+  return (
+    <PhotosPage
+      {...rest}
+      albumsApi={api}
+      api={photosApi}
+      description={
+        <Badge size="md">
+          {count} {count === 1 ? t("photos.item") : t("photos.items")}
+        </Badge>
+      }
+      eyebrow={
+        <a
+          className="focus-ring -ml-1 inline-flex items-center gap-1 rounded-xs px-1 transition-colors hover:text-ink"
+          href="/albums"
+          onClick={(event) => {
+            event.preventDefault();
+            onBack();
+          }}
+        >
+          <ArrowLeft aria-hidden="true" className="size-3.5" />
+          {t("albums.back")}
+        </a>
+      }
+      fixedFilter={`album:${album.id}`}
+      onRemovedFromAlbum={(ids) =>
+        setAlbum((current) => (current ? { ...current, asset_ids: current.asset_ids.filter((id) => !ids.includes(id)) } : current))
+      }
+      title={album.title}
+    />
+  );
+}
+
+function backToAlbums() {
+  window.history.pushState({}, "", "/albums");
+  window.dispatchEvent(new PopStateEvent("popstate"));
+}

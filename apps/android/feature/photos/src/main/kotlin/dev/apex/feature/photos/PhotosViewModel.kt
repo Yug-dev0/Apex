@@ -1,0 +1,246 @@
+package dev.apex.feature.photos
+
+import android.net.Uri
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.paging.PagingData
+import androidx.paging.cachedIn
+import coil3.ImageLoader
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.apex.api.generated.AssetResponse
+import dev.apex.api.generated.PhotoMemoryResponse
+import dev.apex.data.PhoneFoldersRepository
+import dev.apex.data.SessionRepository
+import dev.apex.data.TimelineFilter
+import dev.apex.data.TimelineLayout
+import dev.apex.data.TimelineRepository
+import dev.apex.data.Topic
+import dev.apex.data.upload.PickedContent
+import dev.apex.data.upload.UploadCoordinator
+import dev.apex.data.upload.UploadStatus
+import dev.apex.data.upload.UploadTarget
+import dev.apex.designsystem.component.AvatarStatus
+import dev.apex.strings.R as StringsR
+import java.time.LocalDate
+import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** The single card shown at the top of Fotos (product/android.md §4.3), most important first. */
+sealed interface PhotosCard {
+    data object SignInNeeded : PhotosCard
+
+    data object KitPending : PhotosCard
+
+    data class PartialAccess(val visible: Int) : PhotosCard
+
+    data object BackupOff : PhotosCard
+}
+
+/** Avatar + status line source for the top bar (the full Cuenta y actividad sheet is agent 41's). */
+data class AccountSummary(val name: String?, val status: AvatarStatus)
+
+/** Pure card priority: sign-in > kit > partial access > backup off (dismissed for 7 days with "Ahora no"). */
+object PhotosCards {
+    private const val BACKUP_SNOOZE_MS = 7L * 24 * 60 * 60 * 1000
+
+    fun pick(
+        signedIn: Boolean?,
+        kitSaved: Boolean?,
+        partialVisible: Int?,
+        backupOn: Boolean?,
+        backupDismissedAt: Long?,
+        nowMs: Long
+    ): PhotosCard? = when {
+        signedIn == false -> PhotosCard.SignInNeeded
+        kitSaved == false -> PhotosCard.KitPending
+        partialVisible != null -> PhotosCard.PartialAccess(partialVisible)
+        backupOn == false && (backupDismissedAt == null || nowMs - backupDismissedAt > BACKUP_SNOOZE_MS) -> PhotosCard.BackupOff
+        else -> null
+    }
+}
+
+@HiltViewModel
+class PhotosViewModel @Inject constructor(
+    private val timeline: TimelineRepository,
+    private val session: SessionRepository,
+    private val phoneFolders: PhoneFoldersRepository,
+    private val prefs: MediaPreferences,
+    private val memoriesPrefs: MemoriesPreferences,
+    private val uploads: UploadCoordinator,
+    invalidations: dev.apex.data.Invalidations,
+    val actions: MediaActions,
+    val imageLoader: ImageLoader,
+    val sessions: ViewerSessions
+) : ViewModel() {
+    init {
+        actions.bind(viewModelScope)
+    }
+
+    private val filter: TimelineFilter = TimelineFilter.All
+    private val _cached = MutableStateFlow<List<AssetResponse>?>(null)
+
+    /** The last first screen (UI cache), shown until live data arrives: the app never opens to a spinner. */
+    val cached: StateFlow<List<AssetResponse>?> = _cached.asStateFlow()
+
+    private val pages = timeline.sharedPositional(filter)
+    val cells: Flow<PagingData<GridCell>> = pages.map { it.toGridCells(level = HeaderLevel.Day) }.cachedIn(viewModelScope)
+    val monthCells: Flow<PagingData<GridCell>> = pages.map { it.toGridCells(level = HeaderLevel.Month) }.cachedIn(viewModelScope)
+    val yearCells: Flow<PagingData<GridCell>> = pages.map { it.toGridCells(level = HeaderLevel.Year) }.cachedIn(viewModelScope)
+    val layout: StateFlow<TimelineLayout> = timeline.layoutOf(filter)
+
+    /** Day / month / everything that is not loaded becomes a server selection token (`POST /photos/selection`). */
+    val resolver = SelectionResolver { span -> timeline.select(filter, span.fromLocal, span.toLocal) }
+
+    val density: StateFlow<GridDensity> = prefs.density.stateIn(viewModelScope, SharingStarted.Eagerly, GridDensity.Comfortable)
+
+    private val signedIn = MutableStateFlow<Boolean?>(null)
+    private val kitSaved = MutableStateFlow<Boolean?>(null)
+    private val partial = MutableStateFlow<Int?>(null)
+    private val backupOn = MutableStateFlow<Boolean?>(null)
+    private val _account = MutableStateFlow(AccountSummary(null, AvatarStatus.Idle))
+    val account: StateFlow<AccountSummary> = _account.asStateFlow()
+
+    val card: StateFlow<PhotosCard?> = combine(signedIn, kitSaved, partial, backupOn, prefs.backupCardDismissedAt) { s, k, p, b, d ->
+        PhotosCards.pick(s, k, p, b, d, System.currentTimeMillis())
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private val memoryItems = MutableStateFlow<Pair<LocalDate, List<PhotoMemoryResponse>>?>(null)
+
+    /** Today's Recuerdos card (at most one), or null: off, dismissed today, or no memories. */
+    val memory: StateFlow<PhotoMemoryResponse?> = combine(
+        memoryItems,
+        memoriesPrefs.enabled,
+        memoriesPrefs.dismissedDay
+    ) { items, on, dismissed ->
+        items?.let { (day, list) -> Memories.pick(list, on, dismissed, day) }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private val _pendingPosition = MutableStateFlow<Int?>(null)
+
+    /** The photo position the grid should scroll to once its page is in (Recuerdos tap: the day's first photo). */
+    val pendingPosition: StateFlow<Int?> = _pendingPosition.asStateFlow()
+
+    init {
+        viewModelScope.launch { _cached.value = withContext(Dispatchers.IO) { timeline.cachedFirstScreen() }.orEmpty() }
+        refreshStatus()
+        // Media access is reported by the platform bridge right after the engine starts: look once more.
+        viewModelScope.launch {
+            kotlinx.coroutines.delay(STATUS_SETTLE_MS)
+            refreshStatus()
+        }
+        // Sign-in, kit and backup changes arrive as invalidations (server events): the card follows them.
+        // Debounced: every server event invalidates all topics, and a busy backup sends many.
+        @OptIn(kotlinx.coroutines.FlowPreview::class)
+        invalidations.topics
+            .filter { topics -> topics.any { it == Topic.ACCOUNT || it == Topic.SETTINGS || it == Topic.DEVICES } }
+            .debounce(1_500)
+            .onEach { refreshStatus() }
+            .launchIn(viewModelScope)
+    }
+
+    private companion object {
+        const val STATUS_SETTLE_MS = 4_000L
+    }
+
+    fun refreshStatus() {
+        viewModelScope.launch {
+            runCatching {
+                val account = session.account()
+                signedIn.value = account.step == "authorized"
+                _account.value = AccountSummary(
+                    name = account.account?.displayName,
+                    status = if (account.step == "authorized") AvatarStatus.Idle else AvatarStatus.Attention
+                )
+            }
+            runCatching { kitSaved.value = session.vault().let { it.state != "ready" || it.recoveryKitSaved } }
+            runCatching {
+                val folders = phoneFolders.folders().filter { it.kind == "media_store" }
+                backupOn.value = folders.any { it.enabled }
+                partial.value = phoneFolders.partialAccessVisible()
+            }
+        }
+        refreshMemories()
+    }
+
+    /** Recuerdos are per local day: fetched once per day (on open and on resume after midnight). */
+    private fun refreshMemories() {
+        val today = MediaFormat.today()
+        if (memoryItems.value?.first == today) return
+        viewModelScope.launch {
+            runCatching { timeline.memories(today) }.onSuccess { memoryItems.value = today to it }
+        }
+    }
+
+    fun setDensity(density: GridDensity) {
+        viewModelScope.launch { prefs.setDensity(density) }
+    }
+
+    fun dismissBackupCard() {
+        viewModelScope.launch { prefs.dismissBackupCard() }
+    }
+
+    fun dismissMemory() {
+        viewModelScope.launch { memoriesPrefs.dismiss(MediaFormat.today()) }
+    }
+
+    /** Recuerdos tap: reload the timeline exactly at that day's first photo and let the grid scroll there ([pendingPosition]). */
+    fun openMemory(memory: PhotoMemoryResponse) {
+        viewModelScope.launch {
+            runCatching { timeline.jumpToCursor(memory.cursor, memory.day.take(10), filter) }
+                .onSuccess { position -> _pendingPosition.value = position }
+                .onFailure { _messages.value = UiText(StringsR.string.common_error_generic) }
+        }
+    }
+
+    fun positionShown() {
+        _pendingPosition.value = null
+    }
+
+    /** Fast scroller / fling landed in placeholders: reload from that photo (one request from the month cursor). */
+    fun jumpTo(position: Int) = timeline.jumpTo(position, filter)
+
+    /**
+     * `Subir fotos` from the system photo picker (no media permission needed): handed to [UploadCoordinator], which
+     * keeps going in background after Fotos closes. No folder: photos land in the date layout at their capture day.
+     */
+    fun upload(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        val rows = uploads.submit(uris.map { PickedContent(it.toString()) }, UploadTarget(folderId = null))
+        val failed = rows.count { it.status == UploadStatus.Failed }
+        _messages.value = UiText(if (failed == rows.size) StringsR.string.common_error_generic else StringsR.string.photos_upload_started)
+        val keys = rows.filter { it.status != UploadStatus.Failed }.map { it.key }.toSet()
+        if (keys.isEmpty()) return
+        viewModelScope.launch {
+            val done = uploads.state.first { state ->
+                state.rows.none { it.key in keys && (it.status == UploadStatus.Queued || it.status == UploadStatus.Copying) }
+            }
+            val duplicates = done.rows.count { it.key in keys && it.status == UploadStatus.Duplicate }
+            if (duplicates > 0) {
+                _messages.value =
+                    UiText(StringsR.plurals.photos_upload_duplicates, listOf(duplicates), plural = true, quantity = duplicates)
+            }
+        }
+    }
+
+    private val _messages = MutableStateFlow<UiText?>(null)
+    val messages: StateFlow<UiText?> = _messages.asStateFlow()
+
+    fun messageShown() {
+        _messages.value = null
+    }
+}

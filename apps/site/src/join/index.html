@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f5f2ee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c0e15" media="(prefers-color-scheme: dark)">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Add a computer · Apex</title>
+<meta name="description" content="Open Apex with the pairing code from your other device.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<script type="module" src="/assets/motion.js"></script>
+<script type="module" src="/assets/join.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="wrap">
+    <a class="logo" href="/">
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect class="box" width="32" height="32" rx="9"/><rect class="cell" x="4.5" y="5" width="10.5" height="22" rx="3.5"/><rect class="cell" x="17" y="5" width="10.5" height="10" rx="3.5"/><rect class="cell" x="17" y="17" width="10.5" height="10" rx="3.5"/><circle class="ume" cx="22.25" cy="22" r="2.75"/></svg>
+      Apex
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <a href="/#how-it-works">How it works</a>
+      <a href="/#privacy">Privacy</a>
+      <a href="/#devices">Devices</a>
+      <a href="/#faq">FAQ</a>
+      <a href="/security/">Security</a>
+    </nav>
+    <div class="header-actions">
+      <a class="button button-primary button-sm" href="/#download">Download</a>
+    </div>
+  </div>
+</header>
+
+<main id="content">
+  <div class="wrap">
+    <div class="join-shell">
+      <div class="join-card">
+        <h1><span data-platform="desktop">Add this computer to your Apex</span><span data-platform="android" hidden>Add this phone to your Apex</span></h1>
+
+        <div data-join-state="ok" hidden>
+          <p class="page-lead">Your other device sent you this code. Open it in Apex to continue.</p>
+          <p class="join-code"><span class="sr-only">Code: </span><span data-join-code></span></p>
+          <div class="button-row">
+            <a class="button button-primary button-xl" data-join-open href="apex://join">Open Apex</a>
+            <button class="button button-secondary button-xl" type="button" data-join-copy hidden>
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+              Copy code
+            </button>
+          </div>
+          <p class="copy-status" role="status" data-join-copy-status data-copied="Code copied." data-copy-failed="Couldn’t copy. Select the code and copy it by hand."></p>
+          <p class="page-lead">The code expires 10 minutes after it was created and works once.</p>
+        </div>
+
+        <div data-join-state="missing" hidden>
+          <h2 class="join-state-title">This link doesn’t include a code.</h2>
+          <p class="page-lead">Create one on a device where you already use Apex: Settings › Devices › Add device.</p>
+        </div>
+
+        <div data-join-state="invalid" hidden>
+          <h2 class="join-state-title">This code isn’t valid.</h2>
+          <p class="page-lead">The link may have been copied incompletely. Ask your other device for a new code or type it into Apex by hand.</p>
+        </div>
+
+        <div data-join-state="unsupported" hidden>
+          <h2 class="join-state-title">This link is from a newer version of Apex.</h2>
+          <p class="page-lead">Update Apex on this computer and open the link again.</p>
+        </div>
+
+        <noscript>
+          <p class="page-lead">This page needs JavaScript to read the code from the link. You can also copy it from the address bar: it is the 12 characters after “c=”.</p>
+          <p class="page-lead">On an Android phone? <a href="/android/">Download Apex for Android</a>.</p>
+        </noscript>
+      </div>
+
+      <section class="compartment join-help join-install" data-platform="android" hidden aria-labelledby="install-title">
+        <h2 id="install-title">Install Apex</h2>
+        <p>If Apex were installed on this phone, the link would have opened it directly. Install it, then come back to this page or scan your computer’s QR code again.</p>
+        <div class="button-row">
+          <a class="button button-primary button-xl" data-android-asset="android-arm64" href="https://github.com/Yug-dev0/Apex/releases/latest">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+            Download Apex for Android
+          </a>
+        </div>
+        <p class="meta">Signed APK for Android 10 or later. <a href="/android/#download">Other downloads and SHA-256</a>.</p>
+        <ol>
+          <li>Tap “Download Apex for Android” and open the file when it finishes.</li>
+          <li>If Android asks, tap “Settings” and turn on “Allow from this source” for your browser. You can turn it off again after installing.</li>
+          <li>Tap “Install” and wait for it to finish.</li>
+          <li>Come back to this page and tap “Open Apex”, or scan the QR code again. The code expires 10 minutes after it was created.</li>
+        </ol>
+      </section>
+
+      <section class="compartment join-help" data-platform="desktop" aria-labelledby="help-title">
+        <h2 id="help-title">Apex didn’t open?</h2>
+        <ol>
+          <li>Install Apex on this computer: <a href="/#download">download Apex</a>.</li>
+          <li>Open it and choose “I already use Apex on another device”.</li>
+          <li>Type the code and check that the four emojis match the ones on your other device. Then confirm there with “Add”.</li>
+        </ol>
+        <p class="callout">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg>
+          <span>Adding an Android phone? Open this link on the phone or <a href="/android/">download Apex for Android</a>.</span>
+        </p>
+      </section>
+
+      <p class="callout">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        <span>The code comes after the “#” sign in the address, a part browsers never send to any server. This page reads it on your device and sends it nowhere: no analytics, cookies or external requests. <a href="/security/#website">More about this site</a>.</span>
+      </p>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div class="footer-brand">
+        <a class="logo" href="/">Apex</a>
+        <p>Your private cloud, in order.</p>
+      </div>
+      <nav aria-label="Product">
+        <h2>Product</h2>
+        <ul>
+          <li><a href="/#download">Download</a></li>
+          <li><a href="/android/">Apex for Android</a></li>
+          <li><a href="/#how-it-works">How it works</a></li>
+          <li><a href="/#faq">FAQ</a></li>
+        </ul>
+      </nav>
+      <nav aria-label="Trust">
+        <h2>Trust</h2>
+        <ul>
+          <li><a href="/security/">Security</a></li>
+          <li><a href="/privacy/">Privacy</a></li>
+          <li><a href="/terms/">Terms of use</a></li>
+        </ul>
+      </nav>
+      <nav aria-label="Help">
+        <h2>Help</h2>
+        <ul>
+          <li><a href="https://github.com/Yug-dev0/Apex/blob/main/docs/user/en/add-a-device.md">Add a device</a></li>
+          <li><a href="https://github.com/Yug-dev0/Apex/blob/main/docs/user/en/troubleshooting.md">Troubleshooting</a></li>
+          <li><a href="https://github.com/Yug-dev0/Apex">GitHub</a></li>
+        </ul>
+      </nav>
+    </div>
+    <p class="disclosure">Apex uses the Telegram API and is not affiliated with Telegram. Telegram is a trademark of its respective owners.</p>
+  </div>
+</footer>
+</body>
+</html>

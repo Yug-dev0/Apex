@@ -1,0 +1,131 @@
+"""Worker composition of the sync loop, the `asset_index` recorder, and the `sync_snapshot` job handler."""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import logging
+
+from sqlalchemy.orm import Session, sessionmaker
+
+from apex.adapters.repositories.devices import SQLiteDeviceRepository
+from apex.adapters.sync import (
+    ActiveSpaceResolver,
+    SQLiteHlcSource,
+    SQLiteSyncAdapters,
+    SQLiteSyncOutbox,
+    SQLiteSyncStateStore,
+)
+from apex.application.sync import AssetIndexRecorder, SyncEngine, SyncLoop
+from apex.application.sync.state import SNAPSHOT_REQUESTED_AT, format_timestamp
+from apex.domain.errors import DomainError
+from apex.domain.jobs import Job
+from apex.infrastructure.db.clock import SystemClock
+from apex.infrastructure.db.engine import create_app_session_factory
+from apex.infrastructure.runtime import get_telegram_runtime
+from apex.infrastructure.settings import Settings
+
+LOGGER = logging.getLogger("apex.worker.sync")
+
+
+def create_sync_loop(settings: Settings) -> SyncLoop | None:
+    """None for local storage, or when this build cannot reach Telegram yet."""
+    if settings.storage_backend == "local":
+        return None
+    from apex.infrastructure import services
+
+    try:
+        key_store = services.get_key_store(settings)
+        vault = services.get_vault_session(settings)
+        crypto = services.get_vault_crypto()
+        runtime = get_telegram_runtime(settings, key_store)
+    except (NotImplementedError, DomainError) as exc:
+        LOGGER.warning("Sync loop disabled: %s", exc)
+        return None
+    if runtime is None:
+        return None
+    clock = SystemClock()
+    session_factory = create_app_session_factory(settings)
+    adapters = SQLiteSyncAdapters.create(
+        session_factory,
+        clock,
+        vector_dimensions=settings.embedding_dimensions,
+        legacy_provider=legacy_embedding_provider(settings),
+        active_space=_worker_active_space(settings),
+    )
+    engine = SyncEngine(
+        vault=vault,
+        transport=runtime.transport,
+        crypto=crypto,
+        outbox=adapters.outbox,
+        state=adapters.state,
+        applier=adapters.applier,
+        snapshots=adapters.snapshots,
+        hlc=adapters.hlc,
+        holds=adapters.holds,
+        publisher=adapters.publisher,
+        devices=SQLiteDeviceRepository(session_factory),
+        clock=clock,
+        notifier=services.get_notifier(settings),
+    )
+    return SyncLoop(engine=engine, vault=vault, transport=runtime.transport, state=adapters.state, clock=clock)
+
+
+def legacy_embedding_provider(settings: Settings) -> str | None:
+    """Pre-space providers keep their vectors in `legacy:<provider>/<dims>`: today only `mock`."""
+    provider = str(settings.embeddings_provider)
+    return provider if provider == "mock" else None
+
+
+def _worker_active_space(settings: Settings) -> ActiveSpaceResolver | None:
+    """The space this worker embeds into when no managed space is active yet (`custom` models, or a managed
+    model whose space is not registered yet): peers' vectors in it are indexed, not only stored."""
+    if str(settings.embeddings_provider) not in {"managed", "custom"}:
+        return None
+    from apex.interfaces.worker.main import worker_space_id
+
+    async def resolve() -> str | None:
+        return worker_space_id(settings)
+
+    return resolve
+
+
+def start_sync_loop(settings: Settings, stop_event: asyncio.Event) -> asyncio.Task[None] | None:
+    sync_loop = create_sync_loop(settings)
+    if sync_loop is None:
+        return None
+    LOGGER.info("Sync loop started")
+    return asyncio.create_task(sync_loop.run(stop_event), name="apex-sync-loop")
+
+
+async def stop_sync_loop(task: asyncio.Task[None] | None, *, timeout_seconds: float = 10.0) -> None:
+    if task is None:
+        return
+    try:
+        await asyncio.wait_for(asyncio.shield(task), timeout=timeout_seconds)
+    except TimeoutError:
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
+
+
+def create_asset_index_recorder(settings: Settings, session_factory: sessionmaker[Session]) -> AssetIndexRecorder | None:
+    if settings.storage_backend == "local":
+        return None
+    return AssetIndexRecorder(
+        outbox=SQLiteSyncOutbox(session_factory),
+        hlc=SQLiteHlcSource(session_factory),
+        state=SQLiteSyncStateStore(session_factory),
+    )
+
+
+class SyncSnapshotJobHandler:
+    """`sync_snapshot` jobs ask the sync loop for a snapshot on its next caught-up cycle."""
+
+    def __init__(self, session_factory: sessionmaker[Session]) -> None:
+        self._state = SQLiteSyncStateStore(session_factory)
+        self._clock = SystemClock()
+
+    async def __call__(self, job: Job) -> None:
+        del job
+        await self._state.set_value(SNAPSHOT_REQUESTED_AT, format_timestamp(self._clock.now()))
