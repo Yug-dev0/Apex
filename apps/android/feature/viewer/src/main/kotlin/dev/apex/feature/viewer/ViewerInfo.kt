@@ -1,0 +1,318 @@
+package dev.apex.feature.viewer
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.unit.dp
+import dev.apex.api.generated.AssetResponse
+import dev.apex.designsystem.component.ApexButton
+import dev.apex.designsystem.component.ApexButtonVariant
+import dev.apex.designsystem.component.ApexChip
+import dev.apex.designsystem.component.ApexIcon
+import dev.apex.designsystem.component.ApexIconButton
+import dev.apex.designsystem.component.ApexSheet
+import dev.apex.designsystem.component.ApexTextField
+import dev.apex.designsystem.component.ListRow
+import dev.apex.designsystem.component.SegmentOption
+import dev.apex.designsystem.component.SegmentedButtons
+import dev.apex.designsystem.format.ApexFormat
+import dev.apex.designsystem.generated.ApexIcons
+import dev.apex.designsystem.theme.ApexTheme
+import dev.apex.feature.photos.MediaFormat
+import dev.apex.strings.R as StringsR
+import java.util.Locale
+
+/** Callbacks of the info sheet/pane. */
+class InfoCallbacks(
+    val onRename: () -> Unit,
+    val onOpenFolder: (String) -> Unit,
+    val onOpenMaps: (Double, Double) -> Unit,
+    val onOpenActivity: () -> Unit,
+    val onEditDate: () -> Unit = {}
+)
+
+/**
+ * Info (product/android.md §4.4): date and time with its zone (and "Fecha estimada … · Editar" when estimated),
+ * filename (editable), size and dimensions, camera/lens/exposure from EXIF, location with `Abrir en Mapas` (no place
+ * names, D5), folder path (tap navigates), albums, the device that added it, the edited-version line (D4), and the
+ * storage line.
+ */
+@Suppress("LongMethod", "CyclomaticComplexMethod")
+@Composable
+fun ViewerInfoContent(asset: AssetResponse, info: ViewerInfo?, callbacks: InfoCallbacks, modifier: Modifier = Modifier) {
+    val c = ApexTheme.colors
+    val locale = LocalConfiguration.current.locales[0]
+    val context = LocalContext.current
+    // The sheet is its own window: expose tags as resource ids here too (UiAutomator journeys).
+    Column(modifier.fillMaxWidth().semantics { testTagsAsResourceId = true }.testTag(ViewerTestTags.Info)) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                asset.filename,
+                color = c.ink,
+                style = ApexTheme.typography.sectionTitle,
+                modifier = Modifier.weight(1f).semantics { heading() }
+            )
+            ApexIconButton(ApexIcons.PencilLine, stringResource(StringsR.string.viewer_info_edit_name), callbacks.onRename)
+        }
+        // The detail is fetched when the sheet opens; it wins when newer (a date edit made from this sheet).
+        val detail = info?.detail?.takeIf { it.id == asset.id }
+        val dated = detail?.takeIf { it.updatedAt > asset.updatedAt } ?: asset
+        ListRow(
+            headline = captureLine(dated, locale),
+            supporting = stringResource(StringsR.string.viewer_info_taken),
+            leading = { ApexIcon(ApexIcons.Calendar, null, tint = c.inkMuted) },
+            trailing = {
+                ApexIconButton(ApexIcons.PencilLine, stringResource(StringsR.string.viewer_action_edit_date), callbacks.onEditDate)
+            }
+        )
+        if (dated.dateEstimated) EstimatedDateLine(dated.takenSource, callbacks.onEditDate)
+        ListRow(
+            headline = sizeLine(asset, context, locale),
+            supporting = stringResource(StringsR.string.viewer_info_size),
+            leading = { ApexIcon(if (MediaFormat.isVideo(asset)) ApexIcons.FileVideo else ApexIcons.FileImage, null, tint = c.inkMuted) }
+        )
+        val exif = info?.exif
+        if (exif?.camera != null || exif?.exposure != null) {
+            ListRow(
+                headline = listOfNotNull(exif.camera, exif.lens).joinToString(" · ").ifEmpty { exif.exposure.orEmpty() },
+                supporting =
+                    exif.exposure?.takeIf {
+                        exif.camera != null || exif.lens != null
+                    } ?: stringResource(StringsR.string.viewer_info_camera),
+                leading = { ApexIcon(ApexIcons.Camera, null, tint = c.inkMuted) }
+            )
+        }
+        if (exif?.hasLocation == true) {
+            val lat = exif.latitude!!
+            val lng = exif.longitude!!
+            ListRow(
+                headline = "%.5f, %.5f".format(Locale.ROOT, lat, lng),
+                supporting = stringResource(StringsR.string.viewer_info_location),
+                leading = { ApexIcon(ApexIcons.MapPin, null, tint = c.inkMuted) },
+                trailing = {
+                    ApexButton(
+                        stringResource(StringsR.string.viewer_info_open_maps),
+                        { callbacks.onOpenMaps(lat, lng) },
+                        variant = ApexButtonVariant.Ghost,
+                        trailingIcon = ApexIcons.ExternalLink
+                    )
+                }
+            )
+        }
+        val folderId = asset.folderId
+        if (folderId != null) {
+            ListRow(
+                headline = info?.folderPath ?: stringResource(StringsR.string.viewer_info_folder),
+                supporting = stringResource(StringsR.string.viewer_info_folder),
+                leading = { ApexIcon(ApexIcons.FolderClosed, null, tint = c.inkMuted) },
+                trailing = { ApexIcon(ApexIcons.ChevronRight, null, tint = c.inkSubtle) },
+                onClick = { callbacks.onOpenFolder(folderId) },
+                onClickLabel = stringResource(StringsR.string.viewer_info_folder_open)
+            )
+        }
+        if (!info?.albums.isNullOrEmpty()) {
+            Text(
+                stringResource(StringsR.string.viewer_info_albums),
+                color = c.inkMuted,
+                style = ApexTheme.typography.label,
+                modifier = Modifier.padding(start = 16.dp, top = 8.dp)
+            )
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                info.albums.forEach { album -> ApexChip(album.title, onClick = {}, leadingIcon = ApexIcons.SquareLibrary) }
+            }
+        }
+        addedFrom(detail?.sources)?.let { devices ->
+            ListRow(
+                headline = stringResource(StringsR.string.viewer_info_added_from, devices),
+                supporting = stringResource(StringsR.string.viewer_info_device),
+                leading = { ApexIcon(ApexIcons.MonitorSmartphone, null, tint = c.inkMuted) }
+            )
+        }
+        if (detail?.previousVersionId != null) {
+            ListRow(
+                headline = stringResource(StringsR.string.viewer_info_edited_version),
+                leading = { ApexIcon(ApexIcons.History, null, tint = c.inkMuted) }
+            )
+        }
+        val storage = storageLine(asset.remoteState)
+        ListRow(
+            headline = stringResource(
+                when (storage) {
+                    StorageLine.Remote -> StringsR.string.viewer_storage_remote
+                    StorageLine.LocalOnly -> StringsR.string.viewer_storage_local
+                    StorageLine.Uploading -> StringsR.string.viewer_storage_uploading
+                    StorageLine.Failed -> StringsR.string.viewer_storage_failed
+                }
+            ),
+            supporting = stringResource(StringsR.string.viewer_info_storage),
+            leading = {
+                ApexIcon(
+                    when (storage) {
+                        StorageLine.Remote -> ApexIcons.Lock
+                        StorageLine.LocalOnly -> ApexIcons.Smartphone
+                        StorageLine.Uploading -> ApexIcons.CloudUpload
+                        StorageLine.Failed -> ApexIcons.CloudOff
+                    },
+                    null,
+                    tint = if (storage == StorageLine.Failed) c.dangerInk else c.inkMuted
+                )
+            },
+            onClick = if (storage == StorageLine.Failed) callbacks.onOpenActivity else null,
+            onClickLabel = if (storage == StorageLine.Failed) stringResource(StringsR.string.viewer_open_activity) else null
+        )
+        val availability = availabilityOf(asset, info?.pinned)
+        ListRow(
+            headline = stringResource(
+                when (availability) {
+                    Availability.Pinned -> StringsR.string.viewer_availability_pinned
+                    Availability.OnDevice -> StringsR.string.viewer_availability_on_device
+                    Availability.NeedsConnection -> StringsR.string.viewer_availability_online
+                }
+            ),
+            supporting = stringResource(StringsR.string.viewer_info_offline),
+            leading = {
+                ApexIcon(
+                    when (availability) {
+                        Availability.Pinned -> ApexIcons.Pin
+                        Availability.OnDevice -> ApexIcons.FileDown
+                        Availability.NeedsConnection -> ApexIcons.Cloud
+                    },
+                    null,
+                    tint = if (availability == Availability.Pinned) c.accent else c.inkMuted
+                )
+            },
+            modifier = Modifier.testTag(ViewerTestTags.Availability)
+        )
+    }
+}
+
+/** "12 mar. 2024, 21:30 · GMT-5" from `taken_local` + `taken_offset_min`; the instant in the phone's zone otherwise. */
+@Composable
+private fun captureLine(asset: AssetResponse, locale: Locale): String {
+    val pattern = remember(locale) { android.text.format.DateFormat.getBestDateTimePattern(locale, "yMMMdjm") }
+    return asset.takenLocal?.let { CaptureLine.format(it, asset.takenOffsetMin?.toInt(), pattern, locale) }
+        ?: MediaFormat.dateTime(asset.takenAt ?: asset.createdAt, locale)
+}
+
+/** Muted "Fecha estimada por el nombre del archivo · Editar"; the whole line opens `Editar fecha y hora`. */
+@Composable
+private fun EstimatedDateLine(takenSource: String?, onEdit: () -> Unit) {
+    val c = ApexTheme.colors
+    val source = when (estimatedSource(takenSource)) {
+        EstimatedSource.Filename -> StringsR.string.viewer_estimated_source_filename
+        EstimatedSource.FileMtime -> StringsR.string.viewer_estimated_source_file_mtime
+        EstimatedSource.Upload -> StringsR.string.viewer_estimated_source_upload
+        EstimatedSource.Unknown -> null
+    }
+    val text = if (source != null) {
+        stringResource(StringsR.string.viewer_info_estimated_date, stringResource(source))
+    } else {
+        stringResource(StringsR.string.viewer_info_estimated_generic)
+    }
+    Text(
+        text,
+        color = c.inkMuted,
+        style = ApexTheme.typography.metadata,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(onClickLabel = stringResource(StringsR.string.viewer_action_edit_date), role = Role.Button, onClick = onEdit)
+            .padding(start = 56.dp, end = 16.dp, top = 14.dp, bottom = 14.dp)
+            .testTag(ViewerTestTags.EstimatedDate)
+    )
+}
+
+private fun sizeLine(asset: AssetResponse, context: android.content.Context, locale: Locale): String {
+    val parts = mutableListOf(ApexFormat.bytes(context.resources, asset.sizeBytes, locale))
+    val w = asset.width ?: 0
+    val h = asset.height ?: 0
+    if (w > 0 && h > 0) {
+        val mp = java.text.NumberFormat.getNumberInstance(locale).apply { maximumFractionDigits = 1 }.format(w * h / 1_000_000.0)
+        parts += context.getString(StringsR.string.viewer_info_dimensions, w.toString(), h.toString(), mp)
+    }
+    asset.durationMs?.let { parts += context.getString(StringsR.string.viewer_info_duration, MediaFormat.duration(it)) }
+    return parts.joinToString(" · ")
+}
+
+@Composable
+fun ViewerInfoSheet(asset: AssetResponse, info: ViewerInfo?, callbacks: InfoCallbacks, onDismiss: () -> Unit) {
+    ApexSheet(onDismissRequest = onDismiss, title = stringResource(StringsR.string.viewer_info)) {
+        ViewerInfoContent(asset, info, callbacks, Modifier.verticalScroll(rememberScrollState()))
+    }
+}
+
+/** Renombrar: the name field opens with the current name; `Guardar` keeps the extension the person typed. */
+@Composable
+fun RenameSheet(current: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    val state = rememberTextFieldState(current)
+    var error by remember { mutableStateOf<String?>(null) }
+    val missing = stringResource(StringsR.string.collections_create_name_error)
+    ApexSheet(onDismissRequest = onDismiss, title = stringResource(StringsR.string.viewer_rename_title)) {
+        ApexTextField(
+            state = state,
+            label = stringResource(StringsR.string.viewer_info_name),
+            error = error,
+            modifier = Modifier.fillMaxWidth()
+        )
+        ApexButton(
+            stringResource(StringsR.string.common_action_save),
+            {
+                val name = state.text.toString().trim()
+                if (name.isEmpty()) error = missing else onSave(name)
+            },
+            variant = ApexButtonVariant.Primary,
+            modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
+        )
+    }
+}
+
+@Composable
+fun SpeedSheet(current: Float, onSelect: (Float) -> Unit, onDismiss: () -> Unit) {
+    val normal = stringResource(StringsR.string.viewer_speed_normal)
+    ApexSheet(onDismissRequest = onDismiss, title = stringResource(StringsR.string.viewer_action_speed)) {
+        SegmentedButtons(
+            options = listOf(0.5f, 1f, 1.5f, 2f).map {
+                SegmentOption(
+                    it,
+                    if (it ==
+                        1f
+                    ) {
+                        normal
+                    } else {
+                        "${it.toString().removeSuffix(".0")}×"
+                    }
+                )
+            },
+            selected = current,
+            onSelect = onSelect,
+            modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)
+        )
+    }
+}

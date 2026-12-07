@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fotos (feature/photos, agent 39): grid, selection, cards, shared media sheets. -->
+<resources>
+    <string name="photos_avatar_fallback">Your account</string>
+    <string name="photos_tile_photo">Photo</string>
+    <string name="photos_tile_video">Video, %1$s</string>
+    <string name="photos_tile_video_plain">Video</string>
+    <string name="photos_tile_favorite">in favorites</string>
+    <string name="photos_tile_offline">available offline</string>
+    <string name="photos_tile_pending">waiting to back up</string>
+    <string name="photos_tile_uploading">uploading</string>
+    <string name="photos_tile_failed">backup failed</string>
+    <string name="photos_tile_selected">selected</string>
+    <string name="photos_action_open">Open</string>
+    <string name="photos_action_unselect">Deselect</string>
+    <string name="photos_action_favorite_add">Add to favorites</string>
+    <string name="photos_action_favorite_remove">Remove from favorites</string>
+    <string name="photos_action_move_to_folder">Move to folder</string>
+    <string name="photos_action_select_day">Select photos from %1$s</string>
+    <string name="photos_action_unselect_day">Deselect photos from %1$s</string>
+    <string name="photos_density_more">Show more photos per row</string>
+    <string name="photos_density_less">Show larger photos</string>
+    <string name="photos_fast_scroller">Fast scroll by date</string>
+    <string name="photos_grid_label">Photos and videos by date</string>
+    <string name="photos_empty_title">Your photos will show up here</string>
+    <string name="photos_empty_body">Back up this phone’s photos or upload a few to get started.</string>
+    <string name="photos_empty_backup">Back up phone photos</string>
+    <string name="photos_empty_upload">Upload photos</string>
+    <string name="photos_error_load">We couldn’t load your photos. Your library is safe.</string>
+    <string name="photos_card_backup_title">Back up this phone’s photos</string>
+    <string name="photos_card_backup_body">They’re encrypted before leaving and kept in your cloud.</string>
+    <string name="photos_card_backup_action">Back up photos</string>
+    <string name="photos_card_partial_body">Choose more photos or allow all of them to back them up.</string>
+    <string name="photos_card_partial_action">Allow all</string>
+    <string name="photos_card_kit_title">Save your recovery kit</string>
+    <string name="photos_card_kit_body">It’s the only way to recover your cloud without another device.</string>
+    <string name="photos_card_kit_action">Save kit</string>
+    <string name="photos_card_signin_body">Your library is still here. Reconnect to sync.</string>
+    <string name="photos_trashed_one">Moved to the trash</string>
+    <string name="photos_favorites_added">Added to favorites</string>
+    <string name="photos_favorites_removed">Removed from favorites</string>
+    <string name="photos_added_to_album">Added to “%1$s”</string>
+    <string name="photos_moved_to_folder">Moved to “%1$s”</string>
+    <string name="photos_saved_to_phone">Saved to Pictures › Apex</string>
+    <string name="photos_sent_telegram">Sent to “%1$s”</string>
+    <string name="photos_preparing_copy">Preparing a copy…</string>
+    <string name="photos_album_sheet_title">Add to album</string>
+    <string name="photos_album_new">New album</string>
+    <string name="photos_album_name_label">Album name</string>
+    <string name="photos_album_name_hint">For example, Lisbon trip</string>
+    <string name="photos_album_create">Create</string>
+    <string name="photos_album_empty">You don’t have albums yet. Create the first one here.</string>
+    <string name="photos_move_sheet_title">Move to folder</string>
+    <string name="photos_move_here">Move here</string>
+    <string name="photos_move_root">Files</string>
+    <string name="photos_move_empty">This folder has no subfolders.</string>
+    <string name="photos_move_open_folder">Open “%1$s”</string>
+    <string name="photos_telegram_sheet_title">Send via Telegram</string>
+    <string name="photos_telegram_search">Search chats</string>
+    <string name="photos_telegram_empty">No chats match that name.</string>
+    <string name="photos_disclosure_title">Before you continue</string>
+    <string name="photos_upload_started">Uploading your photos. They’ll appear at their date.</string>
+    <string name="photos_header_today">Today</string>
+    <string name="photos_header_yesterday">Yesterday</string>
+    <plurals name="photos_trashed_many">
+        <item quantity="one">Moved %1$s item to the trash</item>
+        <item quantity="other">Moved %1$s items to the trash</item>
+    </plurals>
+    <plurals name="photos_card_partial_title">
+        <item quantity="one">Apex can only see %1$s photo</item>
+        <item quantity="other">Apex can only see %1$s photos</item>
+    </plurals>
+    <plurals name="photos_album_count">
+        <item quantity="one">%1$s item</item>
+        <item quantity="other">%1$s items</item>
+    </plurals>
+    <string name="photos_tile_date_estimated">estimated date</string>
+    <string name="photos_action_select_month">Select month</string>
+    <string name="photos_action_unselect_month">Clear month</string>
+    <string name="photos_action_select_month_named">Select the photos of %1$s</string>
+    <string name="photos_action_unselect_month_named">Clear the selection of %1$s</string>
+    <string name="photos_year_header_plain">Year %1$s</string>
+    <string name="photos_action_edit_date">Edit date and time</string>
+    <string name="photos_edit_date_title">Edit date and time</string>
+    <string name="photos_edit_date_mode_shift">Shift</string>
+    <string name="photos_edit_date_mode_set">Set the same day</string>
+    <string name="photos_edit_date_days">Days</string>
+    <string name="photos_edit_date_hours">Hours</string>
+    <string name="photos_edit_date_days_less">One day earlier</string>
+    <string name="photos_edit_date_days_more">One day later</string>
+    <string name="photos_edit_date_hours_less">One hour earlier</string>
+    <string name="photos_edit_date_hours_more">One hour later</string>
+    <string name="photos_edit_date_shift_none">Choose how much to shift the photos</string>
+    <string name="photos_edit_date_hours_amount">%1$d h</string>
+    <string name="photos_edit_date_and">%1$s and %2$s</string>
+    <string name="photos_edit_date_earlier">%1$s earlier</string>
+    <string name="photos_edit_date_later">%1$s later</string>
+    <string name="photos_edit_date_date">Date</string>
+    <string name="photos_edit_date_time">Time</string>
+    <string name="photos_edit_date_zone">Time zone</string>
+    <string name="photos_edit_date_zone_less">Subtract 15 minutes from the time zone</string>
+    <string name="photos_edit_date_zone_more">Add 15 minutes to the time zone</string>
+    <string name="photos_edit_date_change">Change</string>
+    <string name="photos_edit_date_pick">Choose</string>
+    <string name="memories_card">%1$s · %2$s</string>
+    <string name="memories_open">See that day</string>
+    <string name="memories_dismiss">Hide this memory</string>
+    <plurals name="photos_year_header">
+        <item quantity="one">Year %2$s, %1$s photo</item>
+        <item quantity="other">Year %2$s, %1$s photos</item>
+    </plurals>
+    <plurals name="photos_edit_date_done">
+        <item quantity="one">Changed the date of %1$s photo</item>
+        <item quantity="other">Changed the date of %1$s photos</item>
+    </plurals>
+    <plurals name="photos_edit_date_shift">
+        <item quantity="one">Shift %1$s photo %2$s</item>
+        <item quantity="other">Shift %1$s photos %2$s</item>
+    </plurals>
+    <plurals name="photos_edit_date_days_amount">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <plurals name="photos_upload_duplicates">
+        <item quantity="one">%1$s was already in Apex</item>
+        <item quantity="other">%1$s were already in Apex</item>
+    </plurals>
+    <plurals name="memories_card_years">
+        <item quantity="one">%1$d year ago</item>
+        <item quantity="other">%1$d years ago</item>
+    </plurals>
+    <plurals name="memories_card_count">
+        <item quantity="one">%1$s photo</item>
+        <item quantity="other">%1$s photos</item>
+    </plurals>
+</resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Launch window: token tray background and the ApexLoader animation, then Theme.Apex. -->
+    <style name="Theme.Apex.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/apex_tray</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/avd_apex_loader</item>
+        <item name="postSplashScreenTheme">@style/Theme.Apex</item>
+    </style>
+</resources>

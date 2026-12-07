@@ -1,0 +1,395 @@
+package dev.apex.feature.viewer
+
+import android.content.Context
+import androidx.annotation.OptIn
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.paging.Pager
+import androidx.paging.PagingConfig
+import androidx.paging.PagingData
+import androidx.paging.PagingSource
+import androidx.paging.PagingState
+import androidx.paging.cachedIn
+import androidx.paging.filter
+import androidx.paging.map
+import coil3.ImageLoader
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.apex.api.ApiException
+import dev.apex.api.AssetPaths
+import dev.apex.api.ApexMediaUris
+import dev.apex.api.apexDataSourceFactory
+import dev.apex.api.di.LoopbackClient
+import dev.apex.api.generated.AlbumResponse
+import dev.apex.api.generated.AssetResponse
+import dev.apex.data.AlbumsRepository
+import dev.apex.data.DriveRepository
+import dev.apex.data.OverlayStore
+import dev.apex.data.TimelineEntry
+import dev.apex.data.TimelineRepository
+import dev.apex.data.Undoable
+import dev.apex.engine.ApexEngine
+import dev.apex.engine.EngineState
+import dev.apex.feature.photos.MediaActions
+import dev.apex.feature.photos.UiText
+import dev.apex.feature.photos.ViewerSessions
+import dev.apex.feature.photos.ViewerSource
+import dev.apex.feature.photos.date.EditDateResult
+import dev.apex.strings.R as StringsR
+import java.util.Locale
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient
+
+/** Route arguments: the asset, its position in the source, and the grid's session token (null: timeline). */
+data class ViewerArgs(val assetId: String, val position: Int, val session: String?)
+
+/** Everything the info sheet shows beyond the DTO (loaded when it opens). */
+data class ViewerInfo(
+    val assetId: String,
+    val exif: ExifSummary? = null,
+    val folderPath: String? = null,
+    val albums: List<AlbumResponse> = emptyList(),
+    val pinned: Boolean? = null,
+    val loaded: Boolean = false,
+    /** `GET /photos/{id}`: the only response with `sources` and `previous_version_id`. */
+    val detail: AssetResponse? = null
+)
+
+/** A reversible viewer edit (date, rotation): the snackbar offers `Deshacer` for 6 s. */
+class ViewerUndo(val message: UiText, val undo: Undoable)
+
+@OptIn(UnstableApi::class)
+@HiltViewModel(assistedFactory = ViewerViewModel.Factory::class)
+class ViewerViewModel @AssistedInject constructor(
+    @Assisted val args: ViewerArgs,
+    private val timeline: TimelineRepository,
+    private val albums: AlbumsRepository,
+    private val drive: DriveRepository,
+    private val exif: ExifReader,
+    private val sessions: ViewerSessions,
+    @ApplicationContext private val context: Context,
+    @LoopbackClient private val client: OkHttpClient,
+    private val engine: ApexEngine,
+    val actions: MediaActions,
+    val imageLoader: ImageLoader
+) : ViewModel() {
+    @AssistedFactory
+    interface Factory {
+        fun create(args: ViewerArgs): ViewerViewModel
+    }
+
+    init {
+        actions.bind(viewModelScope)
+    }
+
+    private val source: ViewerSource? = if (args.session == null &&
+        args.position >= 0
+    ) {
+        ViewerSource.Timeline
+    } else {
+        sessions.source(args.session)
+    }
+
+    /** Pages of the current collection (placeholders for the whole timeline), with optimistic edits applied. */
+    val pages: Flow<PagingData<AssetResponse>> = when (val s = source) {
+        ViewerSource.Timeline -> timeline.sharedPositional.map { data ->
+            data.filter { it is TimelineEntry.Photo }.map { (it as TimelineEntry.Photo).asset }
+        }
+
+        is ViewerSource.Snapshot -> combine(flowOf(s.assets), timeline.overlayChanges) { list, changes ->
+            PagingData.from(list.filterNot { changes[it.id] is OverlayStore.Change.Hide }.map(timeline::current))
+        }
+
+        is ViewerSource.Ids -> combine(
+            Pager(PagingConfig(pageSize = 20, initialLoadSize = 20, enablePlaceholders = true)) {
+                IdsPagingSource(s.ids, args.position) { id -> timeline.asset(id) }
+            }.flow,
+            timeline.overlayChanges
+        ) { data, changes -> data.filter { changes[it.id] !is OverlayStore.Change.Hide }.map(timeline::current) }
+
+        null -> combine(
+            flow {
+                emit(runCatching { timeline.asset(args.assetId) }.getOrNull())
+            },
+            timeline.overlayChanges
+        ) { asset, changes ->
+            PagingData.from(listOfNotNull(asset?.takeIf { changes[it.id] !is OverlayStore.Change.Hide }?.let(timeline::current)))
+        }
+    }.cachedIn(viewModelScope)
+
+    /** Initial page: the tile's position (timeline/snapshot order), or the asset's index in a snapshot. */
+    val initialPage: Int = when (val s = source) {
+        is ViewerSource.Snapshot -> s.assets.indexOfFirst { it.id == args.assetId }.coerceAtLeast(0)
+        null -> 0
+        else -> args.position.coerceAtLeast(0)
+    }
+
+    /** The tapped asset (first frame before pages arrive), when the grid handed it over. */
+    val opening: AssetResponse? =
+        sessions.opening(args.assetId) ?: (source as? ViewerSource.Snapshot)?.assets?.firstOrNull { it.id == args.assetId }
+
+    /** Page count known up front (the pager exists at the right page on the first frame). */
+    val expectedCount: Int = when (val s = source) {
+        ViewerSource.Timeline -> timeline.layout.value.total
+        is ViewerSource.Snapshot -> s.assets.size
+        is ViewerSource.Ids -> s.ids.size
+        null -> 1
+    }
+
+    private val _info = MutableStateFlow<ViewerInfo?>(null)
+    val info: StateFlow<ViewerInfo?> = _info.asStateFlow()
+
+    private val _message = MutableStateFlow<UiText?>(null)
+    val message: StateFlow<UiText?> = _message.asStateFlow()
+
+    fun messageShown() {
+        _message.value = null
+    }
+
+    /** The page settled on [asset] at [position]: remember it for the way back to the grid. */
+    fun onCurrent(asset: AssetResponse, position: Int) {
+        sessions.reportPosition(asset.id, position)
+        if (_info.value?.assetId != asset.id) _info.value = null
+    }
+
+    fun loadInfo(asset: AssetResponse, locale: Locale, force: Boolean = false) {
+        if (!force && _info.value?.assetId == asset.id && _info.value?.loaded == true) return
+        val keep = _info.value?.takeIf { it.assetId == asset.id }
+        _info.value = keep ?: ViewerInfo(asset.id)
+        viewModelScope.launch {
+            coroutineScope {
+                // The backend's summary first; the original's header is read here only when it is already on the phone.
+                val exifJob = async {
+                    asset.exif?.let { ExifSummary.from(it, locale) } ?: if (asset.locallyAvailable) exif.read(asset, locale) else null
+                }
+                val pathJob = async { runCatching { drive.pathOf(asset.id) }.getOrNull() }
+                val albumsJob = async { runCatching { albums.albumsContaining(asset.id) }.getOrDefault(emptyList()) }
+                val detailJob = async { runCatching { timeline.asset(asset.id) }.getOrNull() }
+                val (exifValue, path, inAlbums, detail) = awaitAll(exifJob, pathJob, albumsJob, detailJob)
+                @Suppress("UNCHECKED_CAST")
+                if (_info.value?.assetId == asset.id) {
+                    _info.value =
+                        ViewerInfo(
+                            asset.id,
+                            exifValue as ExifSummary?,
+                            path as String?,
+                            inAlbums as List<AlbumResponse>,
+                            _info.value?.pinned,
+                            loaded = true,
+                            detail = detail as AssetResponse?
+                        )
+                }
+            }
+        }
+    }
+
+    fun setOffline(asset: AssetResponse, pinned: Boolean) {
+        viewModelScope.launch {
+            try {
+                val now = timeline.setOffline(asset.id, pinned)
+                _info.value = (_info.value?.takeIf { it.assetId == asset.id } ?: ViewerInfo(asset.id)).copy(pinned = now)
+                if (now) _message.value = UiText(StringsR.string.viewer_offline_saved)
+            } catch (error: ApiException) {
+                _message.value = UiText(StringsR.string.common_error_generic)
+            }
+        }
+    }
+
+    // --- Edits (date, rotation) ----------------------------------------------------------------------------------
+
+    private val _undo = MutableStateFlow<ViewerUndo?>(null)
+    val undo: StateFlow<ViewerUndo?> = _undo.asStateFlow()
+
+    fun undoShown() {
+        _undo.value = null
+    }
+
+    private val _rotations = MutableStateFlow<Map<String, Int>>(emptyMap())
+
+    /** Rotation overrides applied on screen right away (the page and the shared-element thumbnail), by asset id. */
+    val rotations: StateFlow<Map<String, Int>> = _rotations.asStateFlow()
+
+    private fun rotationOf(asset: AssetResponse): Int = _rotations.value[asset.id] ?: Rotation.normalize(asset.rotation)
+
+    private fun setRotation(id: String, degrees: Int?) {
+        _rotations.value = if (degrees == null) _rotations.value - id else _rotations.value + (id to degrees)
+    }
+
+    /** `Editar fecha y hora` on one photo; a relative shift is applied to its own wall time. */
+    fun editDate(asset: AssetResponse, result: EditDateResult, locale: Locale) {
+        val (takenLocal, offset) = when (result) {
+            is EditDateResult.Set -> result.takenLocal to result.offsetMin
+
+            is EditDateResult.Shift -> (asset.takenLocal?.let { CaptureLine.shift(it, result.deltaMinutes) } ?: return) to
+                asset.takenOffsetMin?.toInt()
+        }
+        viewModelScope.launch {
+            try {
+                val undoable = timeline.editDate(asset.id, takenLocal, offset)
+                loadInfo(asset, locale, force = true)
+                _undo.value = ViewerUndo(
+                    UiText(StringsR.string.viewer_date_changed),
+                    dev.apex.data.optimistic({}, {}, {}, {
+                        undoable.undo()
+                        loadInfo(asset, locale, force = true)
+                    })
+                )
+            } catch (error: ApiException) {
+                _message.value = UiText(StringsR.string.common_error_generic)
+            }
+        }
+    }
+
+    /** `Girar`: a quarter turn clockwise, metadata only (synced, no re-encode). */
+    fun rotate(asset: AssetResponse) {
+        val before = rotationOf(asset)
+        setRotation(asset.id, Rotation.next(before))
+        viewModelScope.launch {
+            try {
+                val undoable = timeline.rotate(asset.id, Rotation.STEP)
+                _undo.value = ViewerUndo(
+                    UiText(StringsR.string.viewer_rotated),
+                    dev.apex.data.optimistic({}, {}, {}, {
+                        setRotation(asset.id, before)
+                        undoable.undo()
+                    })
+                )
+            } catch (error: ApiException) {
+                setRotation(asset.id, before)
+                _message.value = UiText(StringsR.string.common_error_generic)
+            }
+        }
+    }
+
+    // --- Motion Photo --------------------------------------------------------------------------------------------
+
+    private var motionExo: ExoPlayer? = null
+    private var motionId: String? = null
+
+    /** A second, silent player for Motion Photo clips (looped; never takes audio focus). */
+    val motionPlayer: ExoPlayer
+        get() = motionExo ?: ExoPlayer.Builder(context)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(apexDataSourceFactory(client) { engine.state.value as? EngineState.Ready }))
+            .build()
+            .apply {
+                volume = 0f
+                repeatMode = Player.REPEAT_MODE_ALL
+                trackSelectionParameters = trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true).build()
+            }
+            .also { motionExo = it }
+
+    /** Streams `/assets/{id}/motion` (Range) through the loopback client, which signs only the engine's origin. */
+    fun playMotion(asset: AssetResponse) {
+        val ready = engine.state.value as? EngineState.Ready ?: return
+        if (motionId != asset.id) {
+            motionId = asset.id
+            motionPlayer.setMediaItem(
+                MediaItem.Builder()
+                    .setUri(ready.baseUrl + AssetPaths.motionUrl(asset.id))
+                    .setMimeType(MimeTypes.VIDEO_MP4)
+                    .setMediaId("motion:${asset.id}")
+                    .build()
+            )
+            motionPlayer.prepare()
+        }
+        motionPlayer.seekTo(0)
+        motionPlayer.playWhenReady = true
+    }
+
+    fun stopMotion() {
+        motionExo?.pause()
+    }
+
+    // --- Video ---------------------------------------------------------------------------------------------------
+
+    private var exo: ExoPlayer? = null
+
+    /** One player for the viewer (survives rotation and PiP), streaming `/content` with Range through the loopback. */
+    val player: ExoPlayer
+        get() = exo ?: ExoPlayer.Builder(context)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(apexDataSourceFactory(client) { engine.state.value as? EngineState.Ready }))
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
+            .setHandleAudioBecomingNoisy(true)
+            .build()
+            .also { exo = it }
+
+    private var playingId: String? = null
+
+    fun prepareVideo(asset: AssetResponse, autoplay: Boolean) {
+        if (playingId == asset.id) return
+        playingId = asset.id
+        player.setMediaItem(
+            MediaItem.Builder().setUri(ApexMediaUris.asset(asset.id)).setMimeType(asset.mimeType).setMediaId(asset.id).build()
+        )
+        player.prepare()
+        player.playWhenReady = autoplay
+    }
+
+    fun stopVideo() {
+        playingId = null
+        exo?.stop()
+        exo?.clearMediaItems()
+    }
+
+    override fun onCleared() {
+        exo?.release()
+        exo = null
+        motionExo?.release()
+        motionExo = null
+    }
+}
+
+/** Pages over a fixed list of ids (album order), loading each asset by id; placeholders keep the count exact. */
+internal class IdsPagingSource(
+    private val ids: List<String>,
+    private val initial: Int,
+    private val fetch: suspend (String) -> AssetResponse
+) : PagingSource<Int, AssetResponse>() {
+    override val jumpingSupported: Boolean = true
+
+    override suspend fun load(params: LoadParams<Int>): LoadResult<Int, AssetResponse> = try {
+        val start = when (params) {
+            is LoadParams.Refresh -> (params.key ?: initial).coerceIn(0, (ids.size - 1).coerceAtLeast(0))
+            is LoadParams.Append -> params.key
+            is LoadParams.Prepend -> (params.key - params.loadSize).coerceAtLeast(0)
+        }
+        val end = when (params) {
+            is LoadParams.Prepend -> params.key
+            else -> (start + params.loadSize).coerceAtMost(ids.size)
+        }
+        val assets = coroutineScope { ids.subList(start, end).map { id -> async { runCatching { fetch(id) }.getOrNull() } }.awaitAll() }
+        LoadResult.Page(
+            data = assets.filterNotNull(),
+            prevKey = start.takeIf { it > 0 },
+            nextKey = end.takeIf { it < ids.size },
+            itemsBefore = start,
+            itemsAfter = ids.size - end
+        )
+    } catch (error: ApiException) {
+        LoadResult.Error(error)
+    }
+
+    override fun getRefreshKey(state: PagingState<Int, AssetResponse>): Int? = state.anchorPosition
+}

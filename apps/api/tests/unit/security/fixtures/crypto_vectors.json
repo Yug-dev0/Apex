@@ -1,0 +1,204 @@
+{
+  "blob_v2": {
+    "ciphertexts": {
+      "0": {
+        "hex": "424e543202000000016465666768696a6b6c6d6e6f7071727300001000c8c9cacbcccdcec308dc56249aede772e37d50183ec51a",
+        "sha256": "45721be0dd37744759e8b65ebc25c2494eb0cbb1ca788a31c287909461c07fc6",
+        "size": 52
+      },
+      "1": {
+        "hex": "424e543202000000016465666768696a6b6c6d6e6f7071727300001000c8c9cacbcccdce3b4a407a430c67cdfce8411ac228049f9c",
+        "sha256": "f3693ac4f481604f08326d452d7914b91a2bf7b08c7812e54737aec062bca241",
+        "size": 53
+      },
+      "4095": {
+        "sha256": "0cdf0d6baf69fc1bd4ed4ba79b1a5a3945ab177c1ed7918508b357d6979238be",
+        "size": 4147
+      },
+      "4096": {
+        "sha256": "6012d45392a182ea2719170b3fe74e59fa2890620b8f8bb123c35367108b1192",
+        "size": 4148
+      },
+      "4097": {
+        "sha256": "183962427a1c2977422c054a1a76da2cf95dec744b3364676255d605fb23f85e",
+        "size": 4165
+      },
+      "9000": {
+        "sha256": "673b8428247fb95a904cb0c486f8f40a9538a77355c0f3261da6eb5acd8eb68f",
+        "size": 9084
+      }
+    },
+    "file_key": "9226b5ffed5af04608c26bc256f9811264e5ad26a7d0a8efb2d541f81c4c1ddf",
+    "header": "424e543202000000016465666768696a6b6c6d6e6f7071727300001000c8c9cacbcccdce",
+    "params": {
+      "epoch": 1,
+      "file_salt": "6465666768696a6b6c6d6e6f70717273",
+      "nonce_prefix": "c8c9cacbcccdce",
+      "segment_size": 4096
+    }
+  },
+  "device_identity": {
+    "device_id": "dev_5ed5c10df6954efe8fb1d0564bf68452",
+    "public_key": "7ea4c31c71d095c37bde03ba3df7fea7bbd3eb967f4d631408c5ea4f91a1e13c",
+    "serialized": "{\"device_id\":\"dev_5ed5c10df6954efe8fb1d0564bf68452\",\"private_key\":\"2x8EGuPXMjnMhYsOjuQE6Uuqk2y2YQePknXYmAXwOPg\",\"v\":1}"
+  },
+  "envelope": {
+    "device_record": "42454e560103000000022e4f811097fb86992494b2735f33dc47b0f629beea058ad4f727a280b6d2bccbbd1ba88cc68fdfea443a4f35",
+    "pairing": "42454e56010400000002cb6ae73d169c7ce82b599da3cecd1694b73dcd0ea69112515d69bde8a6d1e4f9961a3eac5727c0f36b34c026",
+    "snapshot": "42454e56010200000002ea6f1665d7e52968cea985111a714cbef333c8dd71ee75c78f704571521f5bb7f0ca0047b0e61e66f4edd403",
+    "sync": "42454e560101000000023825ed0114df924876cd274cfda2f73c8e49f7c57a13b90e17fe773a4831b24f2e53243c8a69c8334e68ec22"
+  },
+  "envelope_json": "42454e5601010000000217e45324841bb3aa2fd1cbcdcc580347ebf0ba4591cca95eee1cb1e8d7daefa094aef1280dcb312254e3c3632d8cb072aba20dea564cb3e5002ed9dfc5f92111eeb1b60ed93f74898cef199c0c60aecfe4383a32e079065873e2922861a7af",
+  "fallback": {
+    "commitment": "z4ZQOIFsRMIs6HTZBulo7qfKBWDbckrBwsNX43p-sdc",
+    "guest_device_public_key": "7ea4c31c71d095c37bde03ba3df7fea7bbd3eb967f4d631408c5ea4f91a1e13c",
+    "public_keys": [
+      "267345859a1cc0ff10c3c4f779f76ab8ccb98fa0fdaee039a2d8e2f0ff49f073",
+      "c6fd6ec85d67e67a8ddb11ba90da145457585d80701398ef1a6a254f7e157c1f"
+    ],
+    "request_id": "req_kat_ñ",
+    "sas": [
+      "📌",
+      "🐷",
+      "🔧",
+      "🎸"
+    ]
+  },
+  "fallback_grant": {
+    "grant": "a30acb614ebf4daa00e39afdbd2745c0865f6ece684c09d4f5f03c1dd63fc318b6a62d29f4d3e18ddffc",
+    "grant_key": "f2c8cc52e2b1d5be308af84f1e3ca5ecbde6db8e4d54584a97599ad0f8cb73a8"
+  },
+  "grant_auth": {
+    "auth": "Nj4u5nnmpIEbYYvONGjGFeVv3Tp6E3u5yib3txssn8s",
+    "payload": "keys grant payload",
+    "recipient": "{\"device_id\":\"dev_653c18a7df874b868712bcddd91d7efc\",\"private_key\":\"Q31lnLJA5HjntRtGJUTUZpuLfsv1fb-hXKEEXJoAE5M\",\"v\":1}",
+    "sender": "{\"device_id\":\"dev_5efb2cc2a7bf4defaf40054d52a90fd5\",\"private_key\":\"8fq_dftj5d9SXt7k9AWR9rLK2hcI4ORDy-wt3I-1fuk\",\"v\":1}"
+  },
+  "header_mac": {
+    "mac": "Bqai_WE2GP3MU_mhG9Mwy3Ph9MuILZeCuMPhMWfql9E",
+    "unsigned": "{\"apex\":\"vault-header\",\"current_epoch\":2,\"v\":1,\"vault_id\":\"vlt_kat\"}"
+  },
+  "inputs": {
+    "pairing_password": "MXR9T4WA",
+    "vault_id": "vlt_kat",
+    "vmk": {
+      "1": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "2": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f"
+    },
+    "wrapping_key": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f"
+  },
+  "key_store_file": "424b45590117ff740af1cc3a820a61466b7c3dccb2890136a10a9921a76d60582c3c16b58536a0d1a8f52ad70cda61fb7b",
+  "keyring_json": "{\"current_epoch\":2,\"keys\":{\"1\":\"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\",\"2\":\"ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8\"},\"vault_id\":\"vlt_kat\"}",
+  "keys_message": "{\"apex\":\"keys\",\"epoch\":2,\"grants\":{\"dev_653c18a7df874b868712bcddd91d7efc\":{\"auth\":\"eAy1nDTdHffuvfrjo_c0wsKrvu-agrR-ofmG_MyuXw8\",\"sealed\":\"QkJPWAEElEW_vpyzYrDZip6gkSA-7UswTdxJXBE3HaAWyxx8elw8PCpfPkw53FGC1_smdjKsDi38FxxEQiExkKT_7_NKVngT0G-6-miUzNMCyZijAxnEZp7aop8-J6JuTHFspVyZhXCIU8YG57OVNt7I9r9-hSkKPHss7CIW2Wh9WcgQPbA5nVS95GtUUr_Ak4U6gCanE51yDH36O5ZLGYRfbuROg0tBW00twZfCTREMFgu5Q4fRCUVNHETP53dHkv1LvUmWW0cDRhcjNssRgM8I5ICqAg\"}},\"removed_device_ids\":[\"dev_removed_kat\"],\"sender_device_id\":\"dev_5efb2cc2a7bf4defaf40054d52a90fd5\",\"v\":2,\"vault_id\":\"vlt_kat\"}",
+  "pairing": {
+    "g2h_frames": [
+      "03b638cef8e16843c7f8db358356742a0c22ca0ecf89bdfa74630133d1950afd16b894bd6af12dcaaf0cc73107d1",
+      "03b506a7daf75bcb9848dd2759d0cce515cb6bbd6dd2e2ae8fbfae45672d93252a29f64cc02428f81eda519eb203"
+    ],
+    "guest_confirmation": "02b6e45737da01f1193de6c36137236a856557462f444f44e838e4d10b1d3e04bb",
+    "guest_hello": "01421599f43925351b07db3981b6f509b96e742f57feb665a65a18f093491ed2abee",
+    "h2g_frames": [
+      "035bbc7e11c50ea124127c4c90f510424069f42c819f1ec29ce52d556b845995d4cedd7bc82b100fc3e1fef957",
+      "035704a2a3774ffc2594cf8a76ccdb01926bb7d5bbb8f4fa429a7321dcb1b338aaec91b57cbea0fe851b3d4b67"
+    ],
+    "host_confirmation": "024d975c3c97fd1c3e1622d4b32ac2df975603a2982c12d7277ecadefa6ebdac5b",
+    "host_hello": "014150e5bfdec67627761422bfe1683415931eb744a662af20a36c3a07dc9aa825e4",
+    "sas": [
+      "🔥",
+      "🐘",
+      "🔑",
+      "🌷"
+    ]
+  },
+  "recovery": {
+    "code": "DD20-A4EG-NA7T-WKNH-VFK3-NKCX-AJK9-RFR7-HFRF",
+    "secret": "6b440511d0aa8fae4eb1dbe63acd9d54a69c3f07",
+    "wrap": {
+      "alg": "hkdf-aesgcm-v1",
+      "nonce": "1k4w6MThyuF99wc3",
+      "wrapped_keyring": "5Bxb5sgH8dZyyT1PU9A5St-kfPgRrh08QtavSCqwPu636I_efPCCd6T133PLdm0Kr4pncVDgga8KDurZxdiOcKYMeim32nqNaEdBels__KYBaG1HSkVMZsRxB9rGEAvenZ21cvDmRFxOWu_E4QIuD9mlD_kmaQU6VT9IWcAmCK9XIqVJ1sNrtKkmRqK_pJ1YgwCn2k4IpwPMNiBYfqK1jAJ4RpOv"
+    },
+    "wrap_key": "2fbdff873e17081dbeee6f04a001e7979fcc1314280116325d5c2826ca63c2c1"
+  },
+  "sas_emojis": [
+    "🐶",
+    "🐱",
+    "🦁",
+    "🐴",
+    "🦄",
+    "🐷",
+    "🐘",
+    "🐰",
+    "🐼",
+    "🐓",
+    "🐧",
+    "🐢",
+    "🐟",
+    "🐙",
+    "🦋",
+    "🌷",
+    "🌳",
+    "🌵",
+    "🍄",
+    "🌍",
+    "🌙",
+    "🌈",
+    "🔥",
+    "🍌",
+    "🍎",
+    "🍓",
+    "🌽",
+    "🍕",
+    "🎂",
+    "🍩",
+    "🐝",
+    "🤖",
+    "🎩",
+    "👓",
+    "🔧",
+    "🌻",
+    "🐸",
+    "🌂",
+    "⌛",
+    "⏰",
+    "🎁",
+    "💡",
+    "📕",
+    "🍇",
+    "📎",
+    "⭐",
+    "🔒",
+    "🔑",
+    "🔨",
+    "📞",
+    "⛵",
+    "🚂",
+    "🚲",
+    "🚗",
+    "🚀",
+    "🏆",
+    "⚽",
+    "🎸",
+    "🎺",
+    "🔔",
+    "⚓",
+    "🎧",
+    "📁",
+    "📌"
+  ],
+  "sealed_box": "42424f5801a22802399c31ac7f95392844a061a640e3666e6cf968a6e5706e744c37609d05451ea482b0648f3f3c71e8282e5bf3ee5490b1fa8407cb153fc8e97b8af2a47e80f16e6cf9f5e6ca78f4",
+  "subkeys": {
+    "blob@1": "5e7098fb56b34a76c082ce918ac9143b9f1c07756de585af5e4fe59c2652d5c2",
+    "blob@2": "8bc756a20525a7c9173b88ba3ba24d1f3e50cc187a270c30ff3f7170a32d1834",
+    "device-record@1": "ca2b7c4896150c55b651076923f7e017ca188f1a759efe290f2fa72b63f2c315",
+    "device-record@2": "f378d14c5263c727fb34d31714be4a68aeccea1f1192c9cae15c594310c290e9",
+    "header-mac@1": "9bd310ebb6130da28b086e27f9d3fba4dcb767958de3ef84d5fdf00e8aa1f176",
+    "header-mac@2": "d6887b07e35a72a45585a67911de47a252933204cae1a9d7fc6e8aeae190683f",
+    "pairing@1": "4bf7de7c7af51a94c09d06d83c26aee4aa79def598c30c77c4c655e4d8d046ec",
+    "pairing@2": "53ce153373f057b4cb91543d09f727ce6826668a063db1ac812a7c1e335e5832",
+    "snapshot@1": "b6a25a9cb0786ddde417075a55fdc6d8372f5934835bde3dab6dffbee28b0f16",
+    "snapshot@2": "5a09f8a16091b98142625435886fcabb7dae8d63c152cbf8fae99d98aaf96d21",
+    "sync@1": "95b5731b9f8e88046ecc61c638a68ba28224f66a6f60db1c1a8b27cc5f6b032a",
+    "sync@2": "f3a324833766ab9f7d73ff209bf8d53ff453838b29f828114c16ca0e50c6d1a5"
+  }
+}
