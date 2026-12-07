@@ -34,8 +34,8 @@ No version has been published yet; the entries under `[Unreleased]` are the firs
   desktop discovery, Drive path commands and scoped API tokens; standalone builds for Linux, macOS and
   Windows, a `.deb` package and `install.sh` / `install.ps1` installers that check SHA-256 sums.
 - **Android:** Apex for Android 10+ (64-bit) as a full vault device embedding the same backend:
-  camera-roll backup with progress notifications, Fotos timeline with viewer, Archivos, Buscar,
-  Colecciones, share to Apex, scan-to-join pairing, free up space, app lock, Quick Settings tile and an
+  camera-roll backup with progress notifications, Photos timeline with viewer, Files, Search,
+  Collections, share to Apex, scan-to-join pairing, free up space, app lock, Quick Settings tile and an
   in-app updater that checks an Ed25519-signed manifest and the APK signer before installing.
 - **Relay:** pairing relay on Cloudflare Workers and Durable Objects that only sees ciphertext.
 - **Desktop:** one-click search by meaning in Settings › Smart search. Only when you turn it on, Apex
